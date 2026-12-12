@@ -8,7 +8,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -24,8 +24,17 @@ jobs:
 
       - name: Install tools
         run: |
-          brew install make dpkg ldid
-          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          missing=()
+          command -v gmake >/dev/null 2>&1 || missing+=(make)
+          command -v dpkg-deb >/dev/null 2>&1 || missing+=(dpkg)
+          command -v ldid >/dev/null 2>&1 || missing+=(ldid)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            brew install "${missing[@]}"
+          fi
+          if ! command -v cyan >/dev/null 2>&1; then
+            python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+          fi
 
       - name: Download private IPA
         env:
