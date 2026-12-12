@@ -1,0 +1,48 @@
+name: Build IPA from private Spotify source
+
+on:
+  workflow_dispatch:
+
+env:
+  THEOS: ${{ github.workspace }}/theos
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          path: theos
+          submodules: recursive
+
+      - name: Install tools
+        run: |
+          brew install make dpkg ldid
+          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+
+      - name: Download private IPA
+        env:
+          GH_TOKEN: ${{ secrets.IPA_SOURCE_TOKEN }}
+        run: |
+          mkdir -p ipa
+          gh release download spotify-ipa \
+            --repo yashar-limit/vitrine-ipa-source \
+            --pattern EeveeSpotify-no-watch.ipa \
+            --output ipa/spotify.ipa
+          case "$(file --mime-type -b ipa/spotify.ipa)" in application/zip|application/x-ios-app) ;; *) echo "::error::Not an IPA"; exit 1 ;; esac
+
+      - name: Build Vitrine
+        run: make release PIXIE=0 FLEX=0
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: vitrine-ipa
+          path: out/*.ipa
+          if-no-files-found: error
